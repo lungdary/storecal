@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>편의점 인건비 계산기</title>
+<meta name="description" content="편의점 사장님을 위한 알바 인건비, 주휴수당, 퇴직금 계산기. 2026년·2027년 최저임금 기준으로 바로 계산하고 계산 방법도 함께 확인하세요.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; }
+img { max-width: 100%; }
+[hidden] { display: none !important; }
+/* Layout: 한 열 문서형. 각 계산기는 입력 카드 + 영수증 모양 결과, 아래에 설명 글 */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --paper: #fffdf7;
+  --fg: #1b2230;
+  --muted: #5b6475;
+  --line: #dde1e8;
+  --accent: #1d4ed8;
+  --accent-soft: #e6edfd;
+  --ok: #0f7a4a;
+  --ok-soft: #e3f4ec;
+  --warn: #a45a00;
+  --warn-soft: #fdf1e1;
+  --font-display: "IBM Plex Sans KR", "Noto Sans KR", system-ui, sans-serif;
+  --font-body: "Noto Sans KR", system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11151c; --surface: #181e28; --paper: #1d2430; --fg: #e7eaf0; --muted: #9aa3b4;
+    --line: #2c3544; --accent: #7aa2ff; --accent-soft: #1d2a47; --ok: #5fd39a; --ok-soft: #15302a;
+    --warn: #f0b25c; --warn-soft: #3a2a14; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11151c; --surface: #181e28; --paper: #1d2430; --fg: #e7eaf0; --muted: #9aa3b4;
+  --line: #2c3544; --accent: #7aa2ff; --accent-soft: #1d2a47; --ok: #5fd39a; --ok-soft: #15302a;
+  --warn: #f0b25c; --warn-soft: #3a2a14; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.7;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.wrap { max-width: 760px; margin: 0 auto; padding-block: 32px 64px; display: flex; flex-direction: column; gap: 40px; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; line-height: 1.3; margin: 0; }
+h1 { font-size: clamp(1.7rem, 4vw, 2.3rem); }
+h2 { font-size: 1.45rem; }
+h3 { font-size: 1.1rem; }
+p { margin: 0; }
+a { color: var(--accent); }
+.lead { color: var(--muted); max-width: 62ch; }
+header { display: flex; flex-direction: column; gap: 12px; }
+.badge-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.badge { font-size: 0.8rem; letter-spacing: 0.02em; padding: 2px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+nav.toc {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: var(--bg); border-bottom: 1px solid var(--line);
+  display: flex; gap: 4px; overflow-x: auto; padding-block: 8px;
+}
+nav.toc a { white-space: nowrap; text-decoration: none; color: var(--fg); padding: 6px 12px; border-radius: 8px; font-weight: 500; font-size: 0.95rem; }
+nav.toc a:hover, nav.toc a:focus-visible { background: var(--accent-soft); color: var(--accent); outline: none; }
+section.calc { display: flex; flex-direction: column; gap: 20px; scroll-margin-top: 64px; }
+.calc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
+.calc-grid > * { min-width: 0; }
+@media (max-width: 680px) { .calc-grid { grid-template-columns: 1fr; } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field label { font-weight: 500; font-size: 0.92rem; }
+.field .hint { font-size: 0.8rem; color: var(--muted); }
+.field input[type="number"], .field input[type="date"] {
+  width: 100%; font: inherit; font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+  padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg);
+}
+.field input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.row2 > * { min-width: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: inherit; font-size: 0.82rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.chip:hover, .chip:focus-visible { border-color: var(--accent); color: var(--accent); outline: none; }
+.check { display: flex; gap: 8px; align-items: flex-start; font-size: 0.92rem; }
+.check input { margin-top: 5px; accent-color: var(--accent); }
+/* 영수증 모양 결과 */
+.receipt { background: var(--paper); border: 1px solid var(--line); border-radius: 4px; padding: 20px 18px; font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 0.9rem; display: flex; flex-direction: column; gap: 6px; }
+.receipt .r-title { text-align: center; font-weight: 600; letter-spacing: 0.08em; font-size: 0.85rem; color: var(--muted); }
+.receipt .r-line { display: flex; justify-content: space-between; gap: 12px; }
+.receipt .r-line span:first-child { font-family: var(--font-body); }
+.receipt .r-line span:last-child { text-align: right; white-space: nowrap; }
+.receipt hr { border: 0; border-top: 1px dashed var(--line); margin: 6px 0; width: 100%; }
+.receipt .r-total { display: flex; justify-content: space-between; font-weight: 600; font-size: 1.15rem; gap: 12px; }
+.receipt .r-total span:first-child { font-family: var(--font-body); }
+.receipt .r-note { font-family: var(--font-body); font-size: 0.78rem; color: var(--muted); line-height: 1.5; }
+.status { font-family: var(--font-body); font-size: 0.85rem; padding: 6px 10px; border-radius: 6px; line-height: 1.5; }
+.status.ok { background: var(--ok-soft); color: var(--ok); }
+.status.no { background: var(--warn-soft); color: var(--warn); }
+strong { font-weight: 700; }
+.explain strong, .faq strong { color: var(--fg); }
+mark { background: var(--accent-soft); color: var(--accent); font-weight: 700; padding: 0 4px; border-radius: 4px; }
+.key { background: var(--accent-soft); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.key p { font-weight: 500; }
+.explain { display: flex; flex-direction: column; gap: 12px; max-width: 68ch; }
+.explain ul, .explain ol { margin: 0; padding-left: 1.3em; display: flex; flex-direction: column; gap: 4px; }
+.formula { font-weight: 600; font-family: var(--font-mono); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; font-size: 0.9rem; overflow-x: auto; white-space: nowrap; border-left: 4px solid var(--accent); }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th, td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; }
+th { font-weight: 500; color: var(--muted); }
+td.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; }
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; }
+details summary { cursor: pointer; font-weight: 500; }
+details p { margin-top: 8px; color: var(--muted); }
+.faq { display: flex; flex-direction: column; gap: 8px; }
+.notice { font-size: 0.85rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 20px; display: flex; flex-direction: column; gap: 8px; }
+.notice ul { margin: 0; padding-left: 1.2em; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+
+<meta property="og:type" content="website">
+<meta property="og:title" content="편의점 인건비 계산기">
+<meta property="og:description" content="알바 주휴수당, 월 인건비, 퇴직금을 2026·2027년 최저임금 기준으로 바로 계산하세요.">
+<!-- 애드센스 승인 후 여기에 애드센스 코드를 넣습니다 -->
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="badge-row"><span class="badge">2026년 최저임금 10,320원</span><span class="badge">2027년 최저임금 10,700원</span></div>
+    <h1>편의점 인건비 계산기</h1>
+    <p class="lead">알바 한 명을 쓸 때 한 달에 실제로 얼마가 드는지, 주휴수당은 얼마인지, 퇴직금은 얼마를 준비해야 하는지 한 페이지에서 계산합니다. 숫자를 바꾸면 결과가 바로 바뀝니다.</p>
+  </header>
+
+  <nav class="toc" aria-label="계산기 바로가기">
+    <a href="#juhyu">주휴수당</a>
+    <a href="#monthly">월 인건비</a>
+    <a href="#severance">퇴직금</a>
+    <a href="#rest">휴게시간</a>
+    <a href="#durunuri">두루누리 지원</a>
+    <a href="#faq">자주 묻는 질문</a>
+  </nav>
+
+  <!-- ① 주휴수당 -->
+  <section class="calc" id="juhyu">
+    <h2>주휴수당 계산기</h2>
+    <div class="calc-grid">
+      <form class="card" id="f-juhyu" onsubmit="return false">
+        <div class="field">
+          <label for="j-wage">시급 (원)</label>
+          <input type="number" id="j-wage" value="10320" min="0" step="10" inputmode="numeric">
+          <div class="chips"><button type="button" class="chip" data-target="j-wage" data-val="10320">2026년 최저 10,320</button><button type="button" class="chip" data-target="j-wage" data-val="10700">2027년 최저 10,700</button></div>
+        </div>
+        <div class="field">
+          <label for="j-hours">1주 소정근로시간 (시간)</label>
+          <input type="number" id="j-hours" value="30" min="0" max="80" step="0.5" inputmode="decimal">
+          <span class="hint">근로계약서에 정한 한 주 근무시간입니다. 예: 하루 6시간 × 주 5일 = 30시간</span>
+        </div>
+        <label class="check"><input type="checkbox" id="j-full" checked> 그 주에 정해진 근무일을 모두 출근했어요 (개근)</label>
+      </form>
+      <div class="receipt" aria-live="polite">
+        <div class="r-title">주휴수당 계산 결과</div>
+        <div id="j-status"></div>
+        <div class="r-line"><span>인정되는 주 근로시간</span><span id="j-capped">-</span></div>
+        <div class="r-line"><span>주휴 시간</span><span id="j-jhours">-</span></div>
+        <hr>
+        <div class="r-total"><span>1주 주휴수당</span><span id="j-week">-</span></div>
+        <div class="r-line"><span>한 달 환산 (× 4.345주)</span><span id="j-month">-</span></div>
+        <div class="r-note">한 달 환산은 1년 52.14주를 12개월로 나눈 평균 4.345주로 계산한 참고값입니다.</div>
+      </div>
+    </div>
+    <div class="explain">
+      <h3>주휴수당은 이렇게 계산해요</h3>
+      <p>주휴수당은 한 주를 개근한 직원에게 주는 <strong>하루치 유급휴일 임금</strong>입니다.</p>
+      <div class="key"><p>받는 조건 2가지</p><ol><li>계약서상 1주 근무시간이 <mark>15시간 이상</mark></li><li>정해진 근무일을 결근 없이 출근 (<mark>개근</mark>)</li></ol></div>
+      <div class="formula">주휴수당 = (1주 소정근로시간 ÷ 40) × 8시간 × 시급</div>
+      <ul>
+        <li>주 40시간 이상 일해도 주휴수당은 <strong>최대 8시간분</strong>까지만 계산합니다.</li>
+        <li><strong>지각이나 조퇴가 있어도 결근이 없으면 개근</strong>으로 봅니다.</li>
+        <li>4주 평균 1주 소정근로시간이 <strong>15시간 미만</strong>인 초단시간 근로자는 <strong>주휴수당 대상이 아닙니다.</strong></li>
+        <li>하루 3시간 × 주 5일처럼 <strong>딱 15시간이어도 대상</strong>입니다. 시급 10,320원이면 1주 <strong>30,960원</strong>입니다.</li>
+      </ul>
+      <p><strong>예시</strong>: 시급 10,320원, 주 30시간 근무라면 (30 ÷ 40) × 8 × 10,320 = <strong>61,920원</strong>입니다.</p>
+    </div>
+  </section>
+
+  <!-- ② 월 인건비 -->
+  <section class="calc" id="monthly">
+    <h2>알바 1명 월 인건비 계산기</h2>
+    <div class="calc-grid">
+      <form class="card" id="f-monthly" onsubmit="return false">
+        <div class="field">
+          <label for="m-wage">시급 (원)</label>
+          <input type="number" id="m-wage" value="10320" min="0" step="10" inputmode="numeric">
+          <div class="chips"><button type="button" class="chip" data-target="m-wage" data-val="10320">2026년 최저 10,320</button><button type="button" class="chip" data-target="m-wage" data-val="10700">2027년 최저 10,700</button></div>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="m-daily">하루 근무시간</label>
+            <input type="number" id="m-daily" value="6" min="0" max="24" step="0.5" inputmode="decimal">
+          </div>
+          <div class="field">
+            <label for="m-days">주 근무일수</label>
+            <input type="number" id="m-days" value="5" min="0" max="7" step="1" inputmode="numeric">
+          </div>
+        </div>
+        <div class="field">
+          <label for="m-night">그중 밤 10시~오전 6시 근무 (주당 시간)</label>
+          <input type="number" id="m-night" value="0" min="0" max="80" step="0.5" inputmode="decimal">
+        </div>
+        <label class="check"><input type="checkbox" id="m-five"> 직원이 상시 5명 이상인 매장이에요 (야간 50% 가산 적용)</label>
+        <div class="field">
+          <label for="m-ins">사업주 4대보험 부담률 (%)</label>
+          <input type="number" id="m-ins" value="" min="0" max="30" step="0.01" placeholder="모르면 비워 두세요" inputmode="decimal">
+          <span class="hint">국민연금·건강보험·장기요양·고용·산재보험의 사업주 몫을 더한 비율입니다. 참고로 2026년 국민연금 보험료율은 9.5%(근로자·사업주 합계), 산재보험 평균요율은 1.47%입니다. 매장마다 다르니 고지서나 세무사에게 확인한 값을 넣으세요.</span>
+        </div>
+        <label class="check"><input type="checkbox" id="m-small" checked> 직원이 상시 10명 미만이고, 이 직원은 최근 1년간 고용보험·국민연금 가입 이력이 없어요 (두루누리 확인용)</label>
+        <label class="check"><input type="checkbox" id="m-sev" checked> 1년 이상 근무할 예정이라 퇴직금도 매달 따로 모아 둘래요</label>
+      </form>
+      <div class="receipt" aria-live="polite">
+        <div class="r-title">월 인건비 계산 결과</div>
+        <div class="r-line"><span>1주 근무시간</span><span id="m-week">-</span></div>
+        <div class="r-line"><span>월 기본급</span><span id="m-base">-</span></div>
+        <div class="r-line"><span>월 주휴수당</span><span id="m-jh">-</span></div>
+        <div class="r-line"><span>월 야간 가산수당</span><span id="m-nt">-</span></div>
+        <hr>
+        <div class="r-line"><span>직원에게 주는 월급 (세전)</span><span id="m-gross">-</span></div>
+        <div class="r-line"><span>사업주 4대보험</span><span id="m-insv">-</span></div>
+        <div class="r-line"><span>퇴직금 월 적립</span><span id="m-sevv">-</span></div>
+        <hr>
+        <div class="r-total"><span>사장님 월 부담 합계</span><span id="m-total">-</span></div>
+        <div id="m-flags" style="display:flex;flex-direction:column;gap:6px"></div>
+        <div class="r-note">한 달은 평균 4.345주로 계산했습니다. 실제 급여는 그 달의 근무일수에 따라 조금씩 달라집니다.</div>
+      </div>
+    </div>
+    <div class="explain">
+      <h3>월 인건비에 들어가는 항목</h3>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>항목</th><th>계산 방법</th><th>언제 적용되나</th></tr></thead>
+          <tbody>
+            <tr><td>기본급</td><td>시급 × 1주 근무시간 × 4.345주</td><td>항상</td></tr>
+            <tr><td>주휴수당</td><td>(1주 시간 ÷ 40) × 8 × 시급 × 4.345주</td><td>주 15시간 이상, 개근</td></tr>
+            <tr><td>야간 가산수당</td><td>시급 × 50% × 야간 근무시간</td><td>상시 5명 이상 매장</td></tr>
+            <tr><td>4대보험 사업주 몫</td><td>월급 × 사업주 부담률</td><td>가입 대상 직원</td></tr>
+            <tr><td>퇴직금 적립</td><td>월급 ÷ 12 (참고용 어림값)</td><td>1년 이상, 주 15시간 이상</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        <li><strong>밤 10시~다음 날 오전 6시</strong> 근무는 상시 <strong>5명 이상</strong> 사업장이면 통상임금의 <mark>50%</mark>를 더 줘야 합니다. <strong>4명 이하 매장은 가산 의무가 없습니다.</strong></li>
+        <li><strong>월 60시간 이상</strong> 일하는 직원은 <strong>4대보험 가입 대상</strong>이 됩니다. 이 계산기는 월 근무시간이 60시간을 넘으면 알려 드립니다.</li>
+        <li>퇴직금 월 적립은 <strong>"한 달 월급의 1/12"</strong>로 잡은 어림값입니다. 실제 퇴직금은 퇴직 직전 3개월 임금으로 계산하므로 아래 퇴직금 계산기로 다시 확인하세요.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ③ 퇴직금 -->
+  <section class="calc" id="severance">
+    <h2>퇴직금 계산기</h2>
+    <div class="calc-grid">
+      <form class="card" id="f-sev" onsubmit="return false">
+        <div class="row2">
+          <div class="field">
+            <label for="s-start">입사일</label>
+            <input type="date" id="s-start" value="2025-03-01">
+          </div>
+          <div class="field">
+            <label for="s-last">마지막 근무일</label>
+            <input type="date" id="s-last" value="2026-11-30">
+          </div>
+        </div>
+        <div class="field">
+          <label for="s-3m">퇴직 전 3개월 임금 총액 (원)</label>
+          <input type="number" id="s-3m" value="4843000" min="0" step="1000" inputmode="numeric">
+          <span class="hint">기본급, 주휴수당, 야간수당 등 3개월 동안 지급한 세전 임금을 모두 더한 금액입니다.</span>
+        </div>
+        <div class="row2">
+          <div class="field">
+            <label for="s-bonus">연간 상여금 (원)</label>
+            <input type="number" id="s-bonus" value="0" min="0" step="1000" inputmode="numeric">
+          </div>
+          <div class="field">
+            <label for="s-leave">연차수당 (원)</label>
+            <input type="number" id="s-leave" value="0" min="0" step="1000" inputmode="numeric">
+          </div>
+        </div>
+        <div class="field">
+          <label for="s-ord-in">1일 통상임금 (원, 선택)</label>
+          <input type="number" id="s-ord-in" value="" min="0" step="10" placeholder="알면 입력하세요" inputmode="numeric">
+          <span class="hint">평균임금이 통상임금보다 낮으면 통상임금으로 계산합니다. 값을 모르면 비워 두세요.</span>
+        </div>
+        <label class="check"><input type="checkbox" id="s-15" checked> 4주 평균으로 주 15시간 이상 일했어요</label>
+      </form>
+      <div class="receipt" aria-live="polite">
+        <div class="r-title">퇴직금 계산 결과</div>
+        <div id="s-status"></div>
+        <div class="r-line"><span>재직일수</span><span id="s-days">-</span></div>
+        <div class="r-line"><span>평균임금 산정 기간</span><span id="s-period">-</span></div>
+        <div class="r-line"><span>1일 평균임금</span><span id="s-avg">-</span></div>
+        <div class="r-line"><span>1일 통상임금</span><span id="s-ord">-</span></div>
+        <div class="r-line"><span>적용 1일 임금</span><span id="s-applied">-</span></div>
+        <hr>
+        <div class="r-total"><span>예상 퇴직금</span><span id="s-total">-</span></div>
+        <div class="r-note">세전 금액입니다. 퇴직소득세는 빼지 않았습니다.</div>
+      </div>
+    </div>
+    <div class="explain">
+      <h3>퇴직금은 이렇게 계산해요</h3>
+      <div class="key"><p>받는 조건 2가지</p><ol><li>같은 사업장에서 <mark>1년 이상</mark> 근무</li><li>4주 평균 1주 근무시간 <mark>15시간 이상</mark></li></ol><p><strong>아르바이트도 이 조건을 채우면 받습니다.</strong></p></div>
+      <div class="formula">퇴직금 = 1일 평균임금 × 30일 × (재직일수 ÷ 365)</div>
+      <div class="formula">1일 평균임금 = (퇴직 전 3개월 임금 + 연간 상여금 × 3/12 + 연차수당 × 3/12) ÷ 그 3개월의 달력 일수</div>
+      <ul>
+        <li>3개월 일수는 실제 출근한 날이 아니라 <strong>달력상 날짜 수(89~92일)</strong>로 나눕니다.</li>
+        <li>계산한 평균임금이 통상임금보다 적으면 <strong>통상임금을 평균임금으로</strong> 씁니다. 1일 통상임금을 입력하면 두 값을 비교해 큰 쪽으로 계산합니다.</li>
+        <li>퇴직금은 퇴직한 날부터 <mark>14일 안에</mark> 지급해야 합니다.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ④ 휴게시간 -->
+  <section class="calc" id="rest">
+    <h2>알바 휴게시간 규정</h2>
+    <div class="explain">
+      <p>휴게시간은 <strong>근무 도중에</strong> 줘야 하고, 직원이 자유롭게 쓸 수 있어야 합니다. 출근 전이나 퇴근 직전에 몰아서 주는 것은 휴게시간으로 보기 어렵습니다.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>하루 근무시간</th><th>줘야 하는 휴게시간</th></tr></thead>
+          <tbody>
+            <tr><td>4시간</td><td><strong>30분 이상</strong></td></tr>
+            <tr><td>8시간</td><td><strong>1시간 이상</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="key"><p><mark>2026년 12월 10일</mark>부터 달라지는 점</p><ul><li>근로시간이 <strong>4시간인 경우</strong>, 직원이 휴게시간을 쓰지 않겠다고 <strong>명시적으로 요청하면</strong> 휴게 없이 일할 수 있습니다.</li><li><strong>사장님이 일방적으로 생략할 수는 없습니다.</strong> 요청 내용은 문자나 서면으로 남겨 두는 것이 안전합니다.</li></ul></div>
+      <p>같은 법 개정으로 <strong>2027년 6월 10일</strong>부터는 연차휴가를 <strong>시간 단위로 나눠 쓸 수 있게</strong> 됩니다. 몇 시간 단위로 쓰는지 같은 세부 기준은 시행령으로 정해질 예정입니다.</p>
+    </div>
+  </section>
+
+  <!-- ⑤ 두루누리 -->
+  <section class="calc" id="durunuri">
+    <h2>인건비 줄이는 두루누리 사회보험료 지원</h2>
+    <div class="explain">
+      <p>작은 매장이 새로 직원을 뽑으면 <strong>국민연금·고용보험료의 80%</strong>를 나라에서 지원합니다. <strong>사장님 몫과 직원 몫 모두</strong> 줄어듭니다.</p>
+      <div class="key"><p>지원 조건</p><ol><li>상시근로자 <mark>10명 미만</mark> 매장</li><li>직원의 월평균 보수 <mark>270만원 미만</mark></li><li>신청 직전 1년간 고용보험·국민연금 가입 이력이 없는 <strong>신규 가입자</strong></li></ol></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>항목</th><th>내용</th></tr></thead>
+          <tbody>
+            <tr><td>지원율</td><td><strong>보험료의 80%</strong></td></tr>
+            <tr><td>지원 기간</td><td>직원 1명당 생애 최대 <strong>36개월</strong></td></tr>
+            <tr><td>국민연금 월 최대</td><td class="num">사장님·직원 각 87,400원</td></tr>
+            <tr><td>고용보험 월 최대</td><td class="num">사장님 21,160원 · 직원 16,560원</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul>
+        <li>재산세 과세표준 합계 6억원 이상이거나 전년도 종합소득 4,300만원 이상인 직원은 제외됩니다.</li>
+        <li>그달 보험료를 모두 내면 <strong>다음 달 고지서에서 지원금만큼 빼 줍니다.</strong> 보험료를 체납한 달은 지원되지 않습니다.</li>
+        <li>신청은 연중 언제든 할 수 있습니다. 정확한 대상 여부는 근로복지공단이나 국민연금공단에 확인하세요.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 자주 묻는 질문 -->
+  <section class="calc" id="faq">
+    <h2>자주 묻는 질문</h2>
+    <div class="faq">
+      <details><summary>주 14시간만 일하는 알바도 주휴수당을 줘야 하나요?</summary><p><strong>아닙니다.</strong> 1주 소정근로시간이 15시간 미만이면 주휴수당 대상이 아닙니다. 다만 근무시간이 주마다 바뀌면 4주 평균으로 판단합니다.</p></details>
+      <details><summary>2027년 최저임금은 얼마인가요?</summary><p>시간당 <strong>10,700원</strong>으로, 2026년 10,320원보다 <strong>380원(3.7%)</strong> 오릅니다. 최저임금위원회가 2026년 7월 14일 의결했습니다.</p></details>
+      <details><summary>4명 이하 매장도 야간수당을 줘야 하나요?</summary><p>상시 4명 이하 사업장은 <strong>야간 가산수당 지급 의무가 없습니다.</strong> 밤에 일한 시간만큼의 기본 시급은 당연히 줘야 합니다.</p></details>
+      <details><summary>1년이 안 돼서 그만두면 퇴직금이 없나요?</summary><p>계속근로기간이 <strong>1년 미만이면 법정 퇴직금 지급 대상이 아닙니다.</strong> 1년이 되는지는 입사일부터 퇴직일까지의 기간으로 봅니다.</p></details>
+      <details><summary>4시간 알바는 휴게시간 없이 일해도 되나요?</summary><p><strong>2026년 12월 10일부터</strong> 직원이 명시적으로 요청하면 가능합니다. 그 전에는 4시간 근무에도 30분 이상 휴게시간을 줘야 합니다.</p></details>
+      <details><summary>국민연금 보험료율이 올랐나요?</summary><p>2026년부터 <strong>9%에서 9.5%</strong>로 올랐고, 2033년까지 매년 0.5%포인트씩 오르기로 했습니다.</p></details>
+      <details><summary>계산 결과를 그대로 믿어도 되나요?</summary><p>법에서 정한 기본 공식으로 계산한 <strong>참고값</strong>입니다. 근로계약 내용이나 휴게시간, 수당 구성에 따라 실제 금액은 달라질 수 있으니, 중요한 결정 전에는 <strong>고용노동부 상담센터(국번 없이 1350)</strong>나 노무사에게 확인하세요.</p></details>
+    </div>
+  </section>
+
+  <footer class="notice">
+    <p><strong>참고한 자료</strong></p>
+    <ul>
+      <li><a href="https://www.fnnews.com/news/202607151327146015" target="_blank" rel="noopener">파이낸셜뉴스, 2027년 최저임금 1만700원 의결 보도 (2026.7.15)</a></li>
+      <li><a href="https://www.moel.go.kr/faq/faqView.do?seqRepeat=89" target="_blank" rel="noopener">고용노동부 FAQ, 퇴직금 및 평균임금 산정공식</a></li>
+      <li><a href="https://www.bokjiro.go.kr/ssis-tbu/cms/pc/news/promotion/1307833_1118.html" target="_blank" rel="noopener">복지로(고용노동부 제공), 단시간 근로자 주휴수당 (2025.2.11)</a></li>
+      <li><a href="https://kbthink.com/business/tips/weekly-holiday-allownace.html" target="_blank" rel="noopener">KB의 생각, 주휴수당 조건과 계산법 (2025.8.18)</a></li>
+      <li><a href="https://www.watax.kr/vat/convenience-store-retail-tax-guide" target="_blank" rel="noopener">세무법인청년들, 편의점 사장님 세무 가이드 (야간수당·4대보험 가입 기준)</a></li>
+      <li><a href="https://www.lawtimes.co.kr/news/articleView.html?idxno=221899" target="_blank" rel="noopener">법률신문, 근로기준법 개정: 4시간 근무 휴게 선택권·시간 단위 연차 (2026.6.11)</a></li>
+      <li><a href="https://www.imaeil.com/page/view/2026101600125624703" target="_blank" rel="noopener">매일신문, 두루누리 사회보험료 지원 기준 (2026.10.18)</a></li>
+      <li><a href="https://www.newsis.com/view/NISX20251229_0003457395" target="_blank" rel="noopener">뉴시스, 2026년 국민연금 보험료율 9.5% (2025.12.29)</a></li>
+      <li><a href="https://eiec.kdi.re.kr/policy/materialView.do?num=275553" target="_blank" rel="noopener">고용노동부 보도자료(KDI 게재), 2026년 평균 산재보험료율 1.47% (2025.12.31)</a></li>
+    </ul>
+    <p>이 계산기는 참고용이며 법률 자문이 아닙니다. 마지막 확인일: 2026년 12월 2일.</p>
+  </footer>
+</div>
+
+<script>
+(function () {
+  var WEEKS_PER_MONTH = 365 / 7 / 12; // 약 4.345주
+  function num(id) { var v = parseFloat(document.getElementById(id).value); return isFinite(v) ? v : 0; }
+  function won(n) { return Math.round(n).toLocaleString('ko-KR') + '원'; }
+  function hrs(n) { return (Math.round(n * 100) / 100).toLocaleString('ko-KR') + '시간'; }
+  function set(id, t) { document.getElementById(id).textContent = t; }
+  function status(id, ok, text) { var el = document.getElementById(id); el.className = 'status ' + (ok ? 'ok' : 'no'); el.textContent = text; }
+
+  // 주휴수당: 주 15시간 이상 + 개근일 때, (min(주시간,40)/40) × 8 × 시급
+  function weeklyHolidayPay(wage, weekHours, fullAttendance) {
+    if (weekHours < 15 || !fullAttendance) return 0;
+    return (Math.min(weekHours, 40) / 40) * 8 * wage;
+  }
+
+  function calcJuhyu() {
+    var wage = num('j-wage'), h = num('j-hours'), full = document.getElementById('j-full').checked;
+    var pay = weeklyHolidayPay(wage, h, full);
+    if (h < 15) status('j-status', false, '주 15시간 미만이라 주휴수당 대상이 아니에요.');
+    else if (!full) status('j-status', false, '결근한 주에는 주휴수당이 발생하지 않아요.');
+    else status('j-status', true, '주휴수당 지급 대상이에요.');
+    set('j-capped', hrs(Math.min(h, 40)));
+    set('j-jhours', pay > 0 ? hrs(Math.min(h, 40) / 40 * 8) : '0시간');
+    set('j-week', won(pay));
+    set('j-month', won(pay * WEEKS_PER_MONTH));
+  }
+
+  function calcMonthly() {
+    var wage = num('m-wage'), daily = num('m-daily'), days = num('m-days'), night = num('m-night');
+    var five = document.getElementById('m-five').checked, insRate = num('m-ins'), sev = document.getElementById('m-sev').checked;
+    var weekH = daily * days;
+    var base = wage * weekH * WEEKS_PER_MONTH;
+    var jh = weeklyHolidayPay(wage, weekH, true) * WEEKS_PER_MONTH;
+    var nt = five ? wage * 0.5 * Math.min(night, weekH) * WEEKS_PER_MONTH : 0;
+    var gross = base + jh + nt;
+    var ins = gross * insRate / 100;
+    var sevAmt = (sev && weekH >= 15) ? gross / 12 : 0;
+    set('m-week', hrs(weekH));
+    set('m-base', won(base));
+    set('m-jh', won(jh));
+    set('m-nt', won(nt));
+    set('m-gross', won(gross));
+    set('m-insv', insRate > 0 ? won(ins) : '요율 미입력');
+    set('m-sevv', won(sevAmt));
+    set('m-total', won(gross + ins + sevAmt));
+    var flags = document.getElementById('m-flags'); flags.innerHTML = '';
+    function flag(ok, t) { var d = document.createElement('div'); d.className = 'status ' + (ok ? 'ok' : 'no'); d.textContent = t; flags.appendChild(d); }
+    var monthH = weekH * WEEKS_PER_MONTH;
+    if (weekH < 15) flag(false, '주 15시간 미만이라 주휴수당과 퇴직금 대상이 아니에요.');
+    if (monthH >= 60) flag(true, '월 근무시간이 약 ' + Math.round(monthH) + '시간으로 60시간 이상이라 4대보험 가입 대상이에요.');
+    if (night > 0 && !five) flag(false, '4명 이하 매장은 야간 가산수당 의무가 없어 0원으로 계산했어요.');
+    if (daily >= 8) flag(true, '하루 ' + daily + '시간 근무라 근무 중간에 휴게시간 1시간 이상을 줘야 해요.');
+    else if (daily > 4) flag(true, '하루 ' + daily + '시간 근무라 근무 중간에 휴게시간 30분 이상을 줘야 해요.');
+    else if (daily === 4) flag(true, '하루 4시간 근무는 휴게 30분 이상이 원칙이에요. 2026년 12월 10일부터는 직원이 명시적으로 요청하면 생략할 수 있어요.');
+    if (document.getElementById('m-small').checked && gross > 0 && gross < 2700000) flag(true, '월 보수 270만원 미만이라 두루누리 지원 대상일 수 있어요. 국민연금·고용보험료의 80%를 최대 36개월 지원받을 수 있어요.');
+    if (night > weekH) flag(false, '야간 시간이 전체 근무시간보다 많아 전체 근무시간까지만 계산했어요.');
+  }
+
+  function parseDate(v) { if (!v) return null; var p = v.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
+  var DAY = 86400000;
+  function fmt(d) { return d.getUTCFullYear() + '.' + (d.getUTCMonth() + 1) + '.' + d.getUTCDate(); }
+  // 퇴직일(마지막 근무일 다음 날) 기준 직전 3개월의 달력 일수
+  function threeMonthDays(retireDate) {
+    var y = retireDate.getUTCFullYear(), m = retireDate.getUTCMonth() - 3, d = retireDate.getUTCDate();
+    var from = new Date(Date.UTC(y, m, 1));
+    var lastDay = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth() + 1, 0)).getUTCDate();
+    from.setUTCDate(Math.min(d, lastDay));
+    return { from: from, days: Math.round((retireDate - from) / DAY) };
+  }
+
+  function calcSev() {
+    var start = parseDate(document.getElementById('s-start').value), last = parseDate(document.getElementById('s-last').value);
+    if (!start || !last || last < start) { status('s-status', false, '입사일과 마지막 근무일을 확인해 주세요.'); ['s-days','s-period','s-avg','s-ord','s-applied','s-total'].forEach(function (i) { set(i, '-'); }); return; }
+    var retire = new Date(last.getTime() + DAY);
+    var tenure = Math.round((retire - start) / DAY);
+    var p = threeMonthDays(retire);
+    var total3 = num('s-3m') + num('s-bonus') * 3 / 12 + num('s-leave') * 3 / 12;
+    var avg = p.days > 0 ? total3 / p.days : 0;
+    var ord = num('s-ord-in');
+    var applied = Math.max(avg, ord);
+    var eligible = tenure >= 365 && document.getElementById('s-15').checked;
+    if (tenure < 365) status('s-status', false, '재직 기간이 1년 미만이라 퇴직금 대상이 아니에요.');
+    else if (!document.getElementById('s-15').checked) status('s-status', false, '주 15시간 미만 근무자는 퇴직금 대상이 아니에요.');
+    else status('s-status', true, '퇴직금 지급 대상이에요.');
+    set('s-days', tenure.toLocaleString('ko-KR') + '일');
+    set('s-period', fmt(p.from) + '~' + fmt(last) + ' (' + p.days + '일)');
+    set('s-avg', won(avg));
+    set('s-ord', ord > 0 ? won(ord) : '미입력');
+    set('s-applied', won(applied) + (ord > avg ? ' (통상임금)' : ''));
+    set('s-total', eligible ? won(applied * 30 * tenure / 365) : '0원');
+  }
+
+  function all() { calcJuhyu(); calcMonthly(); calcSev(); }
+  document.querySelectorAll('input').forEach(function (el) { el.addEventListener('input', all); el.addEventListener('change', all); });
+  document.querySelectorAll('.chip').forEach(function (b) { b.addEventListener('click', function () { document.getElementById(b.dataset.target).value = b.dataset.val; all(); }); });
+  all();
+  window.__calc = { weeklyHolidayPay: weeklyHolidayPay, threeMonthDays: threeMonthDays };
+})();
+</script>
+
+</body>
+</html>
