@@ -198,7 +198,10 @@ details p { margin-top: 8px; color: var(--muted); }
       <div class="formula">주휴수당 = (1주 소정근로시간 ÷ 40) × 8시간 × 시급</div>
       <ul>
         <li>주 40시간 이상 일해도 주휴수당은 <strong>최대 8시간분</strong>까지만 계산합니다.</li>
-        <li><strong>지각이나 조퇴가 있어도 결근이 없으면 개근</strong>으로 봅니다.</li>
+        <li><strong>지각이나 조퇴가 있어도 결근이 없으면 개근</strong>으로 봅니다. 지각·조퇴 시간을 합쳐 8시간이 되어도 결근 하루로 바꿀 수 없습니다.</li>
+        <li>주휴수당은 <strong>주 단위로</strong> 따집니다. 한 달 중 한 주에 결근이 있으면 <strong>그 주의 주휴수당만</strong> 빠지고, 나머지 개근한 주는 그대로 줘야 합니다. 월 인건비 계산기의 <strong>"개근 못 한 주"</strong> 칸에 넣으면 반영됩니다.</li>
+        <li>연차 등 <strong>승인받은 휴가로 쉰 날</strong>이나 <strong>가게 사정으로 쉬게 한 날</strong>은 결근이 아닙니다. 다만 한 주 전체를 쉬었다면 그 주 주휴수당은 발생하지 않습니다.</li>
+        <li>퇴사하는 마지막 주도 그 주를 개근했다면 주휴수당이 발생합니다 (2021년 고용노동부 해석 변경).</li>
         <li>4주 평균 1주 소정근로시간이 <strong>15시간 미만</strong>인 초단시간 근로자는 <strong>주휴수당 대상이 아닙니다.</strong></li>
         <li>하루 3시간 × 주 5일처럼 <strong>딱 15시간이어도 대상</strong>입니다. 시급 10,320원이면 1주 <strong>30,960원</strong>입니다.</li>
       </ul>
@@ -226,6 +229,18 @@ details p { margin-top: 8px; color: var(--muted); }
             <input type="number" id="m-days" value="5" min="0" max="7" step="1" inputmode="numeric">
           </div>
         </div>
+        <div class="row2">
+          <div class="field">
+            <label for="m-absweeks">개근 못 한 주 (이번 달)</label>
+            <input type="number" id="m-absweeks" value="0" min="0" max="5" step="1" inputmode="numeric">
+            <span class="hint">결근이 하루라도 있었던 주의 수. 그 주는 주휴수당이 빠져요.</span>
+          </div>
+          <div class="field">
+            <label for="m-absdays">결근한 날 (이번 달, 일)</label>
+            <input type="number" id="m-absdays" value="0" min="0" max="31" step="1" inputmode="numeric">
+            <span class="hint">결근한 날은 그날 기본급도 빠져요.</span>
+          </div>
+        </div>
         <div class="field">
           <label for="m-night">그중 밤 10시~오전 6시 근무 (주당 시간)</label>
           <input type="number" id="m-night" value="0" min="0" max="80" step="0.5" inputmode="decimal">
@@ -246,6 +261,7 @@ details p { margin-top: 8px; color: var(--muted); }
         <div class="r-line"><span>1주 근무시간</span><span id="m-week">-</span></div>
         <div class="r-line"><span>월 기본급</span><span id="m-base">-</span></div>
         <div class="r-line"><span>월 주휴수당</span><span id="m-jh">-</span></div>
+        <div class="r-line" id="m-absrow" hidden><span>결근으로 빠진 금액</span><span id="m-absamt">-</span></div>
         <div class="r-line"><span>월 야간 가산수당</span><span id="m-nt">-</span></div>
         <hr>
         <div class="r-line"><span>직원에게 주는 월급 (세전)</span><span id="m-gross">-</span></div>
@@ -259,7 +275,7 @@ details p { margin-top: 8px; color: var(--muted); }
         <div class="r-sub" id="m-empd"></div>
         <div class="r-line"><span><strong>직원 실수령액</strong> (소득세 제외)</span><span id="m-net">-</span></div>
         <div id="m-flags" style="display:flex;flex-direction:column;gap:6px"></div>
-        <div class="r-note">한 달은 평균 4.345주로 계산했습니다. 실제 급여는 그 달의 근무일수에 따라 조금씩 달라집니다.</div>
+        <div class="r-note">한 달은 평균 4.345주로 계산했습니다. 실제 급여는 그 달의 근무일수에 따라 조금씩 달라집니다. 결근이 있어도 4대보험 가입 여부는 계약상 근무시간으로 판단했습니다.</div>
       </div>
     </div>
     <div class="explain">
@@ -287,8 +303,8 @@ details p { margin-top: 8px; color: var(--muted); }
         <table>
           <thead><tr><th>항목</th><th>계산 방법</th><th>언제 적용되나</th></tr></thead>
           <tbody>
-            <tr><td>기본급</td><td>시급 × 1주 근무시간 × 4.345주</td><td>항상</td></tr>
-            <tr><td>주휴수당</td><td>(1주 시간 ÷ 40) × 8 × 시급 × 4.345주</td><td>주 15시간 이상, 개근</td></tr>
+            <tr><td>기본급</td><td>시급 × (1주 근무시간 × 4.345주 − 결근한 날 × 하루 근무시간)</td><td>항상</td></tr>
+            <tr><td>주휴수당</td><td>(1주 시간 ÷ 40) × 8 × 시급 × (4.345주 − 개근 못 한 주)</td><td>주 15시간 이상, 개근한 주만</td></tr>
             <tr><td>야간 가산수당</td><td>시급 × 50% × 야간 근무시간</td><td>상시 5명 이상 매장</td></tr>
             <tr><td>4대보험 사업주 몫</td><td>월급 × 아래 요율표의 사업주 요율</td><td>월 60시간 이상 직원</td></tr>
             <tr><td>퇴직금 적립</td><td>월급 ÷ 12 (참고용 어림값)</td><td>1년 이상, 주 15시간 이상</td></tr>
@@ -435,6 +451,7 @@ details p { margin-top: 8px; color: var(--muted); }
   <section class="calc" id="faq">
     <h2>자주 묻는 질문</h2>
     <div class="faq">
+      <details><summary>알바가 한 달 중 하루 결근했어요. 그 달 주휴수당을 전부 안 줘도 되나요?</summary><p><strong>아닙니다.</strong> 주휴수당은 주마다 따로 판단합니다. 결근한 날이 있는 <strong>그 주의 주휴수당만</strong> 빠지고, 다른 주를 개근했다면 그 주들의 주휴수당은 줘야 합니다. 결근한 날의 기본급도 일하지 않은 만큼 빠집니다. 다만 주휴수당이 포함된 <strong>월급제</strong>로 계약했다면 결근한 주를 어떻게 공제할지는 근로계약서와 취업규칙에 따라 달라지니 계약 내용을 먼저 확인하세요.</p></details>
       <details><summary>주 14시간만 일하는 알바도 주휴수당을 줘야 하나요?</summary><p><strong>아닙니다.</strong> 1주 소정근로시간이 15시간 미만이면 주휴수당 대상이 아닙니다. 다만 근무시간이 주마다 바뀌면 4주 평균으로 판단합니다.</p></details>
       <details><summary>2027년 최저임금은 얼마인가요?</summary><p>시간당 <strong>10,700원</strong>으로, 2026년 10,320원보다 <strong>380원(3.7%)</strong> 오릅니다. 최저임금위원회가 2026년 7월 14일 의결했습니다.</p></details>
       <details><summary>4명 이하 매장도 야간수당을 줘야 하나요?</summary><p>상시 4명 이하 사업장은 <strong>야간 가산수당 지급 의무가 없습니다.</strong> 밤에 일한 시간만큼의 기본 시급은 당연히 줘야 합니다.</p></details>
@@ -460,11 +477,13 @@ details p { margin-top: 8px; color: var(--muted); }
       <li><a href="https://moel.go.kr/info/astmgmt/employ/employList.do" target="_blank" rel="noopener">고용노동부, 고용보험료율 (실업급여·고용안정·직업능력개발)</a></li>
       <li><a href="https://www.khan.co.kr/article/202606090740001" target="_blank" rel="noopener">경향신문, 국민연금 기준소득월액 상한 659만원·하한 41만원 (2026.6.9)</a></li>
       <li><a href="https://www.lawtimes.co.kr/news/articleView.html?idxno=221899" target="_blank" rel="noopener">법률신문, 근로기준법 개정: 4시간 근무 휴게 선택권·시간 단위 연차 (2026.6.11)</a></li>
+      <li><a href="https://www.tech42.co.kr/?p=124098" target="_blank" rel="noopener">테크42, 지각·병가·무급휴가가 있었던 주의 주휴수당 (2026.11.20)</a></li>
+      <li><a href="https://mobile.newsis.com/view/NISX20210810_0001544263" target="_blank" rel="noopener">뉴시스, 고용부 주휴수당 행정해석 변경 지침 (2021.8.10)</a></li>
       <li><a href="https://tossplace.com/story/durunuri_insurance_support" target="_blank" rel="noopener">토스플레이스, 두루누리 지원 대상과 신청 방법 (2026.5.18)</a></li>
       <li><a href="https://www.imaeil.com/page/view/2026101600125624703" target="_blank" rel="noopener">매일신문, 두루누리 사회보험료 지원 기준 (2026.10.18)</a></li>
             <li><a href="https://eiec.kdi.re.kr/policy/materialView.do?num=275553" target="_blank" rel="noopener">고용노동부 보도자료(KDI 게재), 2026년 평균 산재보험료율 1.47% (2025.12.31)</a></li>
     </ul>
-    <p>이 계산기는 참고용이며 법률 자문이 아닙니다. 마지막 확인일: 2026년 12월 3일.</p>
+    <p>이 계산기는 참고용이며 법률 자문이 아닙니다. 마지막 확인일: 2026년 12월 8일.</p>
   </footer>
   <nav class="site-links" aria-label="사이트 정보">
     <a href="./">계산기</a>
@@ -542,9 +561,14 @@ details p { margin-top: 8px; color: var(--muted); }
     var five = document.getElementById('m-five').checked, sev = document.getElementById('m-sev').checked;
     var sanjaeRate = num('m-sanjae'), duru = document.getElementById('m-duru').checked;
     var weekH = daily * days;
-    var monthH = weekH * WEEKS_PER_MONTH;
-    var base = wage * weekH * WEEKS_PER_MONTH;
-    var jh = weeklyHolidayPay(wage, weekH, true) * WEEKS_PER_MONTH;
+    var monthH = weekH * WEEKS_PER_MONTH; // 4대보험 60시간 기준은 계약상 소정근로시간으로 판단
+    // 결근: 결근이 있었던 주는 그 주 주휴수당만 빠지고, 결근한 날은 그날 기본급이 빠진다
+    var absW = Math.min(Math.max(Math.floor(num('m-absweeks')), 0), 5);
+    var absD = Math.min(Math.max(Math.floor(num('m-absdays')), 0), days * WEEKS_PER_MONTH);
+    var fullBase = wage * weekH * WEEKS_PER_MONTH;
+    var base = Math.max(fullBase - wage * daily * absD, 0);
+    var fullJh = weeklyHolidayPay(wage, weekH, true) * WEEKS_PER_MONTH;
+    var jh = weeklyHolidayPay(wage, weekH, true) * Math.max(WEEKS_PER_MONTH - absW, 0);
     var nt = five ? wage * 0.5 * Math.min(night, weekH) * WEEKS_PER_MONTH : 0;
     var gross = base + jh + nt;
     var insr = insurance(gross, monthH, duru);
@@ -555,6 +579,9 @@ details p { margin-top: 8px; color: var(--muted); }
     set('m-week', hrs(weekH));
     set('m-base', won(base));
     set('m-jh', won(jh));
+    var lost = (fullBase - base) + (fullJh - jh);
+    document.getElementById('m-absrow').hidden = !(lost > 0);
+    set('m-absamt', '−' + won(lost));
     set('m-nt', won(nt));
     set('m-gross', won(gross));
     set('m-insv', won(ins));
@@ -577,6 +604,10 @@ details p { margin-top: 8px; color: var(--muted); }
     else if (daily > 4) flag(true, '하루 ' + daily + '시간 근무라 근무 중간에 휴게시간 30분 이상을 줘야 해요.');
     else if (daily === 4) flag(true, '하루 4시간 근무는 휴게 30분 이상이 원칙이에요. 2026년 12월 10일부터는 직원이 명시적으로 요청하면 생략할 수 있어요.');
     if (document.getElementById('m-small').checked && monthH >= 60 && gross > 0 && gross < 2700000) flag(true, '월 보수 270만원 미만이라 두루누리 지원 대상일 수 있어요. 국민연금·고용보험료의 80%를 최대 36개월 지원받을 수 있어요.');
+    if (absW > 0 && weekH >= 15) flag(false, '개근 못 한 주 ' + absW + '주는 주휴수당을 빼고 계산했어요 (−' + won(fullJh - jh) + '). 나머지 개근한 주의 주휴수당은 줘야 해요.');
+    if (absD > 0 && absW === 0) flag(false, '결근한 날이 있으면 그 주는 주휴수당도 빠져요. "개근 못 한 주"에 결근이 있었던 주 수를 넣어 주세요.');
+    if (absW > 0 && absD > 0 && absD < absW) flag(false, '개근 못 한 주마다 결근한 날이 하루 이상 있어야 해요. 결근한 날 수를 확인해 주세요.');
+    if (absW > 0 || absD > 0) flag(false, '주휴수당이 포함된 월급제라면 결근 공제 방법은 근로계약서·취업규칙에 따라 달라요. 계약 내용을 확인하세요.');
     if (night > weekH) flag(false, '야간 시간이 전체 근무시간보다 많아 전체 근무시간까지만 계산했어요.');
   }
 
